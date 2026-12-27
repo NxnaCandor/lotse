@@ -125,9 +125,13 @@ textarea{min-height:88px;resize:vertical}fieldset{border:0;margin:0;padding:0;di
 .sees li{padding:9px 0;border-top:1px solid #ffffff26}
 
 .start{min-height:100%;flex:1;background:linear-gradient(#1d2b41,#15181a 75%);display:grid;align-content:center;padding-block:28px 40px}
-.start .in{display:grid;gap:30px;justify-items:center}.start .stack{width:100%;max-width:440px}
+.start .in{display:grid;gap:30px;justify-items:center}.start .stack{width:100%;max-width:460px}
 .start h1{text-align:center}.start .dial{width:min(56vw,230px)}
 
+.walk{counter-reset:w;display:grid;gap:16px}.walk li{counter-increment:w;display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px}
+.walk li::before{content:counter(w);width:34px;height:34px;border-radius:50%;background:#d29cc0;color:#15181a;display:grid;place-items:center;font:600 18px/1 var(--cond)}
+.pick{display:grid;gap:2px;text-align:left;padding:15px 20px;font-weight:400}.pick b{font:600 20px/1.25 var(--cond)}
+.todo{gap:14px!important}
 #toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-160%);width:min(94vw,420px);background:#efece5;color:#15181a;border-radius:14px;padding:13px 16px;box-shadow:0 10px 40px #000a;transition:transform .3s;z-index:9;pointer-events:none;visibility:hidden}
 #toast.on{transform:translate(-50%,0);visibility:visible}#toast b{display:block}
 dialog{border:0;border-radius:14px;background:var(--up);color:var(--ink);padding:24px;width:min(92vw,440px)}dialog::backdrop{background:#000a}

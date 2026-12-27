@@ -40,7 +40,7 @@ export function cleanData(d = {}, today) {
 
 // Genau das, was er sieht. Sie bekommt dieselbe Ansicht zur Kontrolle.
 export function hisView(profile, praise, today) {
-  const base = { id: profile.id, label: profile.label, relation: profile.relation };
+  const base = { id: profile.id, label: profile.label, relation: profile.relation, own: !!profile.own };
   if (profile.ended) return { ...base, state: 'beendet' };
   if (!profile.data) return { ...base, state: 'offen' };
   const d = profile.data;
@@ -73,10 +73,20 @@ export function createApi(db, clock = () => Date.now()) {
   const praiseOf = async id => (await db.select('praise', { profile_id: id })).sort((a, b) => b.created_at < a.created_at ? -1 : 1);
   const day = tz => localDay(clock(), zone(tz)).day;
 
+  const rel = r => Object.hasOwn(RELATIONS, r) ? r : 'freundin';
+  const room = async h => { if ((await db.select('profiles', { host_id: h.id })).length >= 10) fail('Mehr als zehn Profile gehen nicht.'); };
+  // Trennt ihn vom Profil. Ihre Angaben bleiben bei ihr, sie kann neu einladen.
+  const unlink = (p, name) => db.update('profiles', { id: p.id }, { host_id: null, partner_name: name, partner_hash: null, last_phase: null, own: true });
+  async function newHost(name, tz) {
+    const code = newCode(), row = { id: crypto.randomUUID(), token_hash: await hash(code), name: text(name, 40) || fail('Bitte gib deinen Namen ein.'), tz: zone(tz), discreet: true, subs: [], created_at: now() };
+    await db.insert('hosts', row);
+    return { row, code };
+  }
+
   async function invite(h, label, relation) {
     const code = newCode();
     const row = { id: crypto.randomUUID(), host_id: h.id, label, relation, invite_hash: await hash(code), guest_hash: null,
-      data: null, consent_at: null, ended: false, last_phase: null, created_at: now() };
+      partner_hash: null, partner_name: '', own: false, data: null, consent_at: null, ended: false, last_phase: null, created_at: now() };
     await db.insert('profiles', row);
     return { id: row.id, invite: code };
   }
@@ -86,6 +96,8 @@ export function createApi(db, clock = () => Date.now()) {
       const h = await hash(code);
       if (await one('hosts', { token_hash: h })) return { kind: 'host' };
       if (await one('profiles', { guest_hash: h })) return { kind: 'guest' };
+      const w = await one('profiles', { partner_hash: h });
+      if (w) return { kind: 'partner', label: w.label, hostName: w.partner_name };
       const p = await one('profiles', { invite_hash: h });
       if (!p) fail('Dieser Code ist nicht gültig. Ein Einladungscode funktioniert nur einmal.', 404);
       const o = await one('hosts', { id: p.host_id });
@@ -94,9 +106,15 @@ export function createApi(db, clock = () => Date.now()) {
 
     // Er
     async 'host.create'({ name, tz }) {
-      const code = newCode(), n = text(name, 40) || fail('Bitte gib deinen Namen ein.');
-      await db.insert('hosts', { id: crypto.randomUUID(), token_hash: await hash(code), name: n, tz: zone(tz), discreet: true, subs: [], created_at: now() });
-      return { token: code };
+      return { token: (await newHost(name, tz)).code };
+    },
+    // Er nimmt ihre Einladung an, mit neuem oder bestehendem Konto
+    async 'host.join'({ invite: code, token, name, tz }) {
+      const p = await one('profiles', { partner_hash: await hash(code) }) || fail('Dieser Code ist nicht gültig. Ein Einladungscode funktioniert nur einmal.', 404);
+      let h, fresh;
+      if (token) { h = await host(token); await room(h); } else ({ row: h, code: fresh } = await newHost(name, tz));
+      await db.update('profiles', { id: p.id }, { host_id: h.id, partner_hash: null, last_phase: null });
+      return { id: p.id, token: fresh ?? null };
     },
     async 'host.view'({ token, tz }) {
       const h = await host(token);
@@ -111,8 +129,8 @@ export function createApi(db, clock = () => Date.now()) {
     },
     async 'host.invite'({ token, label, relation }) {
       const h = await host(token);
-      if ((await db.select('profiles', { host_id: h.id })).length >= 10) fail('Mehr als zehn Profile gehen nicht.');
-      return invite(h, text(label, 30) || fail('Bitte gib einen Namen ein.'), Object.hasOwn(RELATIONS, relation) ? relation : 'freundin');
+      await room(h);
+      return invite(h, text(label, 30) || fail('Bitte gib einen Namen ein.'), rel(relation));
     },
     async 'host.reinvite'({ token, id }) {
       const p = await mine(await host(token), id);
@@ -126,7 +144,11 @@ export function createApi(db, clock = () => Date.now()) {
       await db.update('profiles', { id }, { label: text(label, 30) || fail('Bitte gib einen Namen ein.'), relation: Object.hasOwn(RELATIONS, relation) ? relation : fail('Unbekannte Beziehung.') });
       return {};
     },
-    async 'host.remove'({ token, id }) { await mine(await host(token), id); await db.remove('profiles', { id }); return {}; },
+    async 'host.remove'({ token, id }) {
+      const h = await host(token), p = await mine(h, id);
+      if (p.own) await unlink(p, h.name); else await db.remove('profiles', { id });
+      return {};
+    },
     async 'host.seen'({ token }) {
       for (const p of await db.select('profiles', { host_id: (await host(token)).id })) await db.update('praise', { profile_id: p.id }, { seen: true });
       return {};
@@ -139,9 +161,34 @@ export function createApi(db, clock = () => Date.now()) {
       if (Object.keys(ch).length) await db.update('hosts', { id: h.id }, ch);
       return {};
     },
-    async 'host.delete'({ token }) { await db.remove('hosts', { id: (await host(token)).id }); return {}; },
+    async 'host.delete'({ token }) {
+      const h = await host(token);
+      for (const p of await db.select('profiles', { host_id: h.id })) if (p.own) await unlink(p, h.name);
+      await db.remove('hosts', { id: h.id });
+      return {};
+    },
 
     // Sie
+    // Sie startet selbst, ohne Einladung. Niemand sieht etwas, bis er ihre Einladung annimmt.
+    async 'guest.create'({ name, partner, relation, consent, data, tz }) {
+      if (consent !== true) fail('Ohne deine Zustimmung wird nichts gespeichert.');
+      const code = newCode();
+      await db.insert('profiles', { id: crypto.randomUUID(), host_id: null, label: text(name, 30) || fail('Bitte gib deinen Namen ein.'), relation: rel(relation), invite_hash: null,
+        guest_hash: await hash(code), partner_hash: null, partner_name: text(partner, 40) || fail('Bitte gib seinen Namen ein.'), own: true, data: cleanData(data, day(tz)), consent_at: now(), ended: false, last_phase: null, created_at: now() });
+      return { token: code };
+    },
+    // Ein neuer Link macht den alten ungültig.
+    async 'guest.invite'({ token }) {
+      const p = await guest(token), code = newCode();
+      if (p.host_id) fail('Es ist schon jemand verbunden.');
+      await db.update('profiles', { id: p.id }, { partner_hash: await hash(code) });
+      return { invite: code };
+    },
+    async 'guest.unlink'({ token }) {
+      const p = await guest(token), h = p.host_id && await one('hosts', { id: p.host_id });
+      if (h) await unlink(p, h.name); else await db.update('profiles', { id: p.id }, { partner_hash: null });
+      return {};
+    },
     async 'guest.accept'({ invite: code, consent, data, tz }) {
       if (consent !== true) fail('Ohne deine Zustimmung wird nichts gespeichert.');
       const p = await one('profiles', { invite_hash: await hash(code) }) || fail('Dieser Code ist nicht gültig. Ein Einladungscode funktioniert nur einmal.', 404);
@@ -151,9 +198,9 @@ export function createApi(db, clock = () => Date.now()) {
       return { token: mineCode };
     },
     async 'guest.view'({ token, tz }) {
-      const p = await guest(token), h = await one('hosts', { id: p.host_id }), today = day(tz), pr = await praiseOf(p.id);
+      const p = await guest(token), h = p.host_id && await one('hosts', { id: p.host_id }), today = day(tz), pr = await praiseOf(p.id);
       const s = status(p.data, today);
-      return { label: p.label, relation: p.relation, hostName: h.name, data: p.data, today, status: s, segments: segments(p.data), forecast: forecast(p.data, today),
+      return { label: p.label, relation: p.relation, hostName: h ? h.name : p.partner_name, linked: !!h, invited: !!p.partner_hash, data: p.data, today, status: s, segments: segments(p.data), forecast: forecast(p.data, today),
         varies: varies(p.data), sees: hisView(p, pr, today), praise: pr.map(x => ({ id: x.id, phase: x.phase, kinds: x.kinds, note: x.note, at: x.created_at, seen: x.seen })) };
     },
     async 'guest.save'({ token, data, tz }) {
@@ -177,8 +224,9 @@ export function createApi(db, clock = () => Date.now()) {
     // Löscht alle ihre Angaben sofort. Er sieht nur, dass die Freigabe beendet ist.
     async 'guest.delete'({ token }) {
       const p = await guest(token);
+      if (!p.host_id) { await db.remove('profiles', { id: p.id }); return {}; }
       await db.remove('praise', { profile_id: p.id });
-      await db.update('profiles', { id: p.id }, { data: null, guest_hash: null, invite_hash: null, consent_at: null, last_phase: null, ended: true });
+      await db.update('profiles', { id: p.id }, { data: null, guest_hash: null, invite_hash: null, partner_hash: null, own: false, consent_at: null, last_phase: null, ended: true });
       return {};
     }
   };

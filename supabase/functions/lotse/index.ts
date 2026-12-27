@@ -64,8 +64,9 @@ export async function handle(req) {
       return reply({ sent: await runPush(db, send) });
     }
     if (action === 'push.key') return reply({ key: (await vapidKeys()).publicKey });
-    if (action === 'host.create') {                       // Bremse gegen automatisches Anlegen
-      const [{ n }] = await sql`select count(*)::int as n from lotse.hosts where created_at > now() - interval '1 hour'`;
+    if (action === 'host.create' || action === 'guest.create' || action === 'host.join') {                       // Bremse gegen automatisches Anlegen
+      const [{ n }] = await sql`select (select count(*) from lotse.hosts where created_at > now() - interval '1 hour')::int
+        + (select count(*) from lotse.profiles where own and created_at > now() - interval '1 hour')::int as n`;
       if (n >= 60) return reply({ error: 'Gerade melden sich sehr viele an. Versuch es in einer Stunde noch einmal.' }, 429);
     }
     return reply(await api(action, body));

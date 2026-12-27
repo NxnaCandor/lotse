@@ -1,5 +1,5 @@
 // Offline-Start und Push. Bei jeder Änderung an der App die Version erhöhen.
-const V = 'lotse-2';
+const V = 'lotse-3';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'store.js', 'config.js', 'core.js', 'tips.js', 'api.js', 'memory.js', 'manifest.webmanifest', 'icons/icon-192.png',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-semi-condensed-latin-600-normal.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => skipWaiting())));

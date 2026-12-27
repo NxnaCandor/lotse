@@ -105,6 +105,41 @@ export async function flow(api) {
   await assert.rejects(api('host.push', { token: him, subscription: { endpoint: 'https://evil.example/x', keys: { p256dh: 'a', auth: 'b' } } }), /Push/);
   await api('host.delete', { token: him }); await api('host.delete', { token: other });
 }
+export async function flowHer(api) {
+  const tz = 'Europe/Berlin', make = { name: 'Lena', partner: 'Tom', relation: 'zusammen', data: { starts: [], ratings: { hunger: 9 } }, tz };
+  await assert.rejects(api('guest.create', make), /Zustimmung/);
+  const { token: her } = await api('guest.create', { ...make, consent: true });
+  let g = await api('guest.view', { token: her, tz });
+  assert.deepEqual([g.hostName, g.linked, g.invited, g.label], ['Tom', false, false, 'Lena']);
+  await api('guest.save', { token: her, data: { starts: [g.today] }, tz });
+  const old = (await api('guest.invite', { token: her })).invite, { invite } = await api('guest.invite', { token: her });
+  await assert.rejects(api('code.check', { code: old }), /nicht gültig/);
+  assert.deepEqual(await api('code.check', { code: invite }), { kind: 'partner', label: 'Lena', hostName: 'Tom' });
+  // Ihr Link öffnet weder ihre Seite noch den Weg für Frauen
+  await assert.rejects(api('guest.view', { token: invite, tz }), /nicht bekannt/);
+  await assert.rejects(api('guest.accept', { invite, consent: true, data: {}, tz }), /nicht gültig/);
+  const { token: him, id } = await api('host.join', { invite, name: 'Thomas', tz });
+  await assert.rejects(api('host.join', { invite, name: 'Fremder', tz }), /nur einmal/);
+  assert.equal((await api('host.view', { token: him, tz })).profiles[0].phase, 'periode');
+  g = await api('guest.view', { token: her, tz });
+  assert.deepEqual([g.hostName, g.linked], ['Thomas', true]);
+  await assert.rejects(api('guest.invite', { token: her }), /schon jemand/);
+  // Er entfernt das Profil: ihre Angaben bleiben, er sieht nichts mehr
+  await api('host.remove', { token: him, id });
+  assert.equal((await api('host.view', { token: him, tz })).profiles.length, 0);
+  g = await api('guest.view', { token: her, tz });
+  assert.deepEqual([g.linked, g.data.ratings.hunger], [false, 9]);
+  // Wieder verbinden mit bestehendem Konto, dann trennt sie, dann löscht er sein Konto
+  const again = async () => api('host.join', { invite: (await api('guest.invite', { token: her })).invite, token: him, tz });
+  assert.equal((await again()).token, null);
+  await api('guest.unlink', { token: her });
+  assert.equal((await api('host.view', { token: him, tz })).profiles.length, 0);
+  await again(); await api('host.delete', { token: him });
+  assert.equal((await api('guest.view', { token: her, tz })).data.ratings.hunger, 9);
+  await api('guest.delete', { token: her });
+  await assert.rejects(api('guest.view', { token: her, tz }), /nicht bekannt/);
+}
+test('Sie startet, lädt ihn ein und behält ihre Angaben', () => flowHer(createApi(memoryDb())));
 test('Ablauf von Einladung bis Löschung', () => flow(createApi(memoryDb())));
 
 test('Push: einmal je Phasenwechsel, nachts still, erloschene Abos fliegen raus', async () => {
