@@ -21,7 +21,7 @@ Tests: `npm test`. Das kopiert auch `core.js`, `tips.js` und `api.js` in die Edg
 ## In Betrieb nehmen
 
 1. `supabase/migrations/0001_lotse.sql` ausführen (eigenes Schema `lotse`, Region EU).
-2. Edge Function `lotse` ohne JWT-Prüfung veröffentlichen. Der Zugang läuft über eigene Codes. Die Schlüssel für Push erzeugt sie selbst.
+2. Edge Function `lotse` ohne JWT-Prüfung veröffentlichen. Der Zugang läuft über eigene Codes. Die Schlüssel für Push erzeugt sie selbst. Veröffentlicht ist nur eine Zeile, die `supabase/functions/lotse/index.ts` aus einem festen Commit lädt. Nach Änderungen an `core.js`, `tips.js`, `api.js` oder der Funktion: `npm run sync`, pushen, den neuen Commit eintragen und neu veröffentlichen.
 3. `supabase/zeitplan.sql` ausführen.
 4. Adresse in `config.js` eintragen und die Dateien auf einen Webserver mit HTTPS legen (hier GitHub Pages).
 
