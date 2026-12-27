@@ -1,0 +1,8 @@
+{
+  "name": "lotse", "private": true, "type": "module",
+  "scripts": {
+    "sync": "cp core.js tips.js api.js supabase/functions/lotse/",
+    "test": "npm run sync && node --test tests/*.test.js",
+    "start": "npx --yes http-server -c-1 -p 8080 ."
+  }
+}
