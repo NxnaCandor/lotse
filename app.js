@@ -1,5 +1,5 @@
 import { DEMO, call, demo, session, tz } from './store.js';
-import { PHASES, ORDER, RATINGS, CRAVE, HELP, NOGO, PRAISE, RELATIONS } from './tips.js';
+import { PHASES, ORDER, factOfDay, RATINGS, CRAVE, HELP, NOGO, PRAISE, RELATIONS } from './tips.js';
 import { showCode, cleanCode } from './api.js';
 import { num, addDays, segments } from './core.js';
 
@@ -78,19 +78,20 @@ function hisHero(v) {
 }
 function pageHeute() {
   const v = H.profiles.find(p => p.id === ui.sel);
-  if (!v) return html`<div class="in sect"><div class="empty"><h2>Noch niemand an Bord</h2><p>Leg ein Profil an und schick ihr die Einladung. Zyklus und Vorlieben trägt sie selbst ein.</p><button class="btn" data-a="tab" data-v="mehr">Profil anlegen</button></div></div>`;
+  if (!v) return html`<div class="in sect"><div class="empty"><h2>Noch kein Profil</h2><p>Leg ein Profil an und schick ihr die Einladung. Zyklus und Vorlieben trägt sie selbst ein.</p><button class="btn" data-a="tab" data-v="mehr">Profil anlegen</button></div></div>`;
   const msg = {
     offen: ['Einladung ist offen', `Sobald ${v.label} zustimmt und ihre Angaben macht, erscheinen hier deine Tipps.`],
     pause: ['Gerade pausiert', `${v.label} hat die Freigabe pausiert. Das ist ihr gutes Recht. Frag nicht nach dem Grund, frag, wie es ihr geht.`],
-    unklar: ['Gerade kein Kurs', `Es liegen keine aktuellen Angaben vor. Bis es weitergeht, hilft das Einfachste: ${v.label} fragen, wie es ihr geht.`],
+    unklar: ['Gerade kein Stand', `Es liegen keine aktuellen Angaben vor. Bis es weitergeht, hilft das Einfachste: ${v.label} fragen, wie es ihr geht.`],
     beendet: ['Freigabe beendet', `${v.label} hat die Freigabe beendet und ihre Angaben gelöscht. Du kannst das Profil unter „Mehr“ entfernen.`]
   }[v.state];
   if (msg) return html`<div class="in sect"><div class="empty"><h2>${msg[0]}</h2><p>${msg[1]}</p>${v.state === 'offen' ? html`<button class="btn" data-a="tab" data-v="mehr">Zur Einladung</button>` : ''}</div></div>`;
   const done = mem.get('lotse-done', {}), key = H.today + v.id;
-  return html`${hisHero(v)}<div class="in sect cols">
-    <section class="stack"><h2>Tipps für heute</h2><ul class="tips">${v.tips.map(t => {
+  return html`${hisHero(v)}<div class="in sect"><section class="know"><div><h2>Das passiert in ihrem Körper</h2><p>${PHASES[v.phase].koerper}</p></div><div><h2>Wissen des Tages</h2><p>${factOfDay(v.phase, num(H.today))}</p></div></section></div>
+    <div class="in sect cols"><section class="stack"><h2>Tipps für heute</h2><ul class="tips">${v.tips.map((t, i) => {
       const on = (done[key] || []).includes(t.id);
-      return html`<li class="${on ? 'done' : ''}"><div><span class="k">${t.k}</span>${t.liked ? html`<span class="liked">Kam schon gut an</span>` : ''}<p class="t">${t.t}</p><p class="y">${t.y}</p></div>
+      return html`<li class="${on ? 'done' : ''}"><div><span class="k">${t.k}</span>${t.liked ? html`<span class="liked">Kam schon gut an</span>` : ''}<p class="t">${t.t}</p><p class="y"><b>Was dahintersteckt</b> ${t.y}</p>
+        ${t.s?.length ? html`<details class="how" ${i < 1 ? new Raw('open') : ''}><summary>So machst du es</summary><ol>${t.s.map(x => html`<li>${x}</li>`)}</ol></details>` : ''}</div>
         <button class="tick" data-a="tick" data-v="${t.id}" aria-pressed="${on}" aria-label="Erledigt"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></li>`; })}</ul></section>
     <section class="stack"><h2>Ausblick</h2>${v.dates?.forecast.length ? html`<ul class="next">${v.dates.forecast.map(f => html`<li data-p="${f.phase}"><i></i><span>${PHASES[f.phase].name}<br><span class="soft small">${fmt(f.date)}</span></span><span class="soft">${inDays(num(f.date) - num(H.today))}</span></li>`)}</ul>
       <p class="soft small">${v.dates.varies ? 'Ihr Zyklus schwankt, die Daten sind nur ein grober Anhalt.' : 'Geschätzt. Ein paar Tage Abweichung sind normal.'} Nicht zur Verhütung geeignet.</p>`
@@ -111,11 +112,11 @@ function pageLogbuch() {
 function pageWissen() {
   const cur = H?.profiles.find(p => p.id === ui.sel)?.phase;
   return html`<div class="in sect cols"><section class="stack"><h1>So läuft ein Zyklus</h1><p class="soft">Ein Zyklus beginnt am ersten Tag der Periode. 28 Tage sind nur ein Richtwert, bei Erwachsenen gelten etwa 21 bis 35 Tage als üblich.</p>
-    <div>${[...ORDER, 'gleich'].map(k => { const p = PHASES[k]; return html`<details data-p="${k}" ${k === (cur || 'periode') ? new Raw('open') : ''}><summary><span class="swatch"></span>${k === 'gleich' ? 'Bei hormoneller Verhütung' : p.name}</summary><div class="body"><p><b>Im Körper</b><br>${p.koerper}</p><p><b>Was sie merken kann</b><br>${p.spuerbar}</p><p><b>Gut zu wissen</b><br>${p.fakt}</p></div></details>`; })}</div></section>
+    <div>${[...ORDER, 'gleich'].map(k => { const p = PHASES[k]; return html`<details data-p="${k}" ${k === (cur || 'periode') ? new Raw('open') : ''}><summary><span class="swatch"></span>${k === 'gleich' ? 'Bei hormoneller Verhütung' : p.name}</summary><div class="body"><p><b>Im Körper</b><br>${p.koerper}</p><p><b>Was sie merken kann</b><br>${p.spuerbar}</p><div><b>Was du tun kannst</b><ul class="dots">${p.tun.map(x => html`<li>${x}</li>`)}</ul></div><div><b>Gut zu wissen</b><ul class="dots">${[p.fakt, ...p.fakten].map(x => html`<li>${x}</li>`)}</ul></div></div></details>`; })}</div></section>
     <section class="stack"><div class="warn"><h2>Wann ärztliche Hilfe wichtig ist</h2><ul class="stack">
       <li>Schmerzen, die trotz Schmerzmittel den Alltag lahmlegen</li><li>Binde oder Tampon sind über mehrere Stunden jede Stunde durchgeblutet</li><li>Die Blutung dauert länger als acht Tage</li><li>Plötzliche, sehr starke Unterleibsschmerzen, Fieber oder Ohnmacht: sofort handeln, im Notfall 112</li><li>Verzweiflung oder Suizidgedanken: TelefonSeelsorge 0800 1110111, bei akuter Gefahr 112</li></ul></div>
-      <h3>Grenzen dieser App</h3><p class="soft">Lotse rechnet mit Durchschnittswerten und den Angaben, die sie macht. Die App stellt keine Diagnose und taugt weder zur Verhütung noch zur Familienplanung.</p>
-      <h3>Quellen</h3><ul class="stack small"><li><a style="color:inherit" href="https://pubmed.ncbi.nlm.nih.gov/31482137/">Zykluslängen aus 612.613 Zyklen, Bull u. a. 2019</a></li><li><a style="color:inherit" href="https://www.aafp.org/pubs/afp/issues/2016/0801/p236.html">PMS und PMDS, American Family Physician 2016</a></li><li><a style="color:inherit" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12876241/">Wärme bei Regelschmerzen, Metaanalyse</a></li></ul></section></div>`;
+      <h3>Grenzen dieser App</h3><p class="soft">SupportHer rechnet mit Durchschnittswerten und den Angaben, die sie macht. Die App stellt keine Diagnose und taugt weder zur Verhütung noch zur Familienplanung.</p>
+      <h3>Quellen</h3><ul class="stack small"><li><a style="color:inherit" href="https://pubmed.ncbi.nlm.nih.gov/31482137/">Zykluslängen aus 612.613 Zyklen, Bull u. a. 2019</a></li><li><a style="color:inherit" href="https://www.aafp.org/pubs/afp/issues/2016/0801/p236.html">PMS und PMDS, American Family Physician 2016</a></li><li><a style="color:inherit" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12876241/">Wärme bei Regelschmerzen, Metaanalyse</a></li><li><a style="color:inherit" href="https://www.cochrane.org/evidence/CD004142">Bewegung bei Regelschmerzen, Cochrane 2019</a></li><li><a style="color:inherit" href="https://pubmed.ncbi.nlm.nih.gov/28419170">Therapie mit Partner bei PMS, Ussher und Perz 2017</a></li><li><a style="color:inherit" href="https://pubmed.ncbi.nlm.nih.gov/39008822/">Appetit im Zyklus, Tucker u. a. 2024</a></li><li><a style="color:inherit" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10512516/">Migräne und Periode, Übersicht 2023</a></li><li><a style="color:inherit" href="https://www.aerzteblatt.de/nachrichten/149018/Diagnose-Endometriose-wird-haeufiger">Endometriose in Deutschland, Ärzteblatt</a></li></ul></section></div>`;
 }
 function inviteBox(id, code, label) {
   const link = `${location.origin}${location.pathname}#ein=${code}`;
@@ -135,7 +136,7 @@ function pageMehr() {
         : H.push ? html`<p>Aktiv. Du bekommst eine Nachricht, wenn eine neue Phase beginnt oder du gelobt wirst, aber nie zwischen 21 und 8 Uhr.</p><button class="btn alt" data-a="pushoff">Ausschalten</button>`
         : canPush ? html`<p>Du bekommst eine Nachricht, wenn eine neue Phase beginnt oder du gelobt wirst, aber nie zwischen 21 und 8 Uhr.</p><button class="btn" data-a="pushon">Einschalten</button>`
         : html`<p>${iOS ? 'Auf dem iPhone geht das nur, wenn die App auf dem Home-Bildschirm liegt: Teilen antippen, dann „Zum Home-Bildschirm“. Öffne sie danach von dort und melde dich mit deinem Zugangscode an.' : 'Dieser Browser unterstützt keine Push-Nachrichten.'}</p>`}
-      <label class="check"><input type="checkbox" id="discreet" data-c="discreet" ${H.discreet ? new Raw('checked') : ''}><span><b>Diskrete Nachrichten</b><br><span class="soft">Auf dem Sperrbildschirm steht nur „Es gibt einen neuen Kurs“, ohne Namen und Phase.</span></span></label></div>
+      <label class="check"><input type="checkbox" id="discreet" data-c="discreet" ${H.discreet ? new Raw('checked') : ''}><span><b>Diskrete Nachrichten</b><br><span class="soft">Auf dem Sperrbildschirm steht nur „Es gibt etwas Neues für dich“, ohne Namen und Phase.</span></span></label></div>
       ${DEMO ? '' : html`<div class="stack"><h2>Dein Zugang</h2><p class="soft">Mit diesem Code kommst du auf einem anderen Gerät wieder in dein Konto. Heb ihn sicher auf und zeig ihn niemandem.</p>${codeBox()}
       <button class="link" data-a="logout" style="justify-self:start">Auf diesem Gerät abmelden</button><button class="btn bad" data-a="hostdelete" style="justify-self:start">Konto löschen</button></div>`}</section></div>`;
 }
@@ -156,7 +157,7 @@ const dateChoice = (d, name) => html`<label class="check"><input type="checkbox"
 function pageSetup() {
   const s = ui.setup, d = s.data, n = invite.hostName, max = new Date().toLocaleDateString('en-CA');
   const body = [
-    () => html`<h1>${n} möchte dich besser verstehen</h1><p>Lotse gibt ${n} Tipps, die zu deinem Zyklus passen. Dafür brauchst du kein Konto. Du bestimmst, was geteilt wird, und kannst jederzeit pausieren oder alles löschen.</p>
+    () => html`<h1>${n} möchte dich besser verstehen</h1><p>SupportHer gibt ${n} Tipps, die zu deinem Zyklus passen. Dafür brauchst du kein Konto. Du bestimmst, was geteilt wird, und kannst jederzeit pausieren oder alles löschen.</p>
       <div class="cols even"><div class="panel"><h3>${n} sieht</h3><ul class="stack"><li>deine aktuelle Phase</li><li>Tipps, die sich auf deine Angaben beziehen, auch mit einzelnen Werten</li><li>dein Lob und deine beiden persönlichen Sätze</li></ul></div>
       <div class="panel"><h3>${n} sieht nicht</h3><ul class="stack"><li>die Liste deiner Perioden</li><li>einen Hinweis, wenn deine Periode überfällig ist</li><li>die Liste deiner Einschätzungen</li></ul></div></div>
       ${dateChoice(d, n)}<label class="check"><input type="checkbox" id="consent" data-s="consent" ${s.consent ? new Raw('checked') : ''}><span><b>Ich stimme zu</b><br><span class="soft">Meine Angaben zu Zyklus und Befinden sind Gesundheitsdaten. Sie dürfen gespeichert und wie oben beschrieben für ${n} ausgewertet werden. Ich kann das jederzeit widerrufen.</span></span></label>`,
@@ -173,9 +174,9 @@ function pageIhrHeute() {
   const f = G.forecast.find(x => x.phase === 'periode');
   return html`<section class="hero"><div class="in">${dial({ segs: G.segments, len: s.L || G.segments.reduce((a, x) => a + x.len, 0), day: s.day && s.phase ? s.day : null, phase: s.phase, mid: p ? html`<b>${p.name}</b><span>${sub}</span>` : html`<b>Kein aktueller Stand</b>` })}
     <div class="say"><h1>${!p ? 'Trag deine letzte Periode ein' : s.late > 0 ? 'Deine Periode lässt sich Zeit' : f ? `Nächste Periode ${inDays(num(f.date) - num(G.today))}` : 'Schön, dass du da bist'}</h1>
-      <p class="soft">${s.late > 0 ? `Ein paar Tage Abweichung sind normal. Lotse sagt ${n} nichts davon. Wenn eine Schwangerschaft möglich ist, bringt ein Test Klarheit.` : p ? (G.varies ? 'Dein Zyklus schwankt, die Schätzung ist grob.' : p.spuerbar) : `Solange nichts Aktuelles vorliegt, sieht ${n} keine Phase und bekommt keine Tipps.`}</p>
+      <p class="soft">${s.late > 0 ? `Ein paar Tage Abweichung sind normal. SupportHer sagt ${n} nichts davon. Wenn eine Schwangerschaft möglich ist, bringt ein Test Klarheit.` : p ? (G.varies ? 'Dein Zyklus schwankt, die Schätzung ist grob.' : p.spuerbar) : `Solange nichts Aktuelles vorliegt, sieht ${n} keine Phase und bekommt keine Tipps.`}</p>
       <button class="btn" data-a="started" ${d.starts.includes(G.today) ? new Raw('disabled') : ''}>${d.starts.includes(G.today) ? 'Für heute eingetragen' : 'Periode hat heute begonnen'}</button></div></div></section>
-    <div class="in sect cols even"><section class="stack"><h2>Das sieht ${n} gerade</h2><div class="sees">${v.state === 'pause' ? html`<p>Du hast die Freigabe pausiert. ${n} sieht nur das.</p>` : v.state !== 'aktiv' ? html`<p>Keine Phase, keine Tipps.</p>` : html`<h3>${PHASES[v.phase].name}: ${v.headline}</h3><ul>${v.tips.map(t => html`<li>${t.t}</li>`)}</ul><p class="soft small">${v.dates ? 'Dazu Zyklustag und Ausblick mit Terminen.' : 'Keine Termine und keinen Zyklustag.'}</p>`}</div></section>
+    <div class="in sect cols even"><section class="stack"><h2>Das sieht ${n} gerade</h2><div class="sees">${v.state === 'pause' ? html`<p>Du hast die Freigabe pausiert. ${n} sieht nur das.</p>` : v.state !== 'aktiv' ? html`<p>Keine Phase, keine Tipps.</p>` : html`<h3>${PHASES[v.phase].name}: ${v.headline}</h3><ul>${v.tips.map(t => html`<li>${t.t}<br><span class="soft small">${t.y}</span></li>`)}</ul><p class="soft small">${v.dates ? 'Dazu Zyklustag und Ausblick mit Terminen.' : 'Keine Termine und keinen Zyklustag.'}</p>`}</div></section>
     <section class="stack"><h2>Deine Perioden</h2><form class="row" data-f="start"><label class="field" style="flex:1 1 170px"><span>Beginn nachtragen</span><input id="p-date" type="date" max="${G.today}" required></label><button class="btn alt" style="align-self:end">Eintragen</button></form>
       <div>${[...d.starts].reverse().map((x, i, a) => html`<div class="item"><span>${fmt(x, { day: 'numeric', month: 'long', year: 'numeric' })}${a[i + 1] ? html`<br><span class="soft small">${days(num(x) - num(a[i + 1]))} nach der vorigen</span>` : ''}</span><button class="link" data-a="unstart" data-v="${x}" aria-label="${fmt(x)} löschen">Löschen</button></div>`)}</div></section></div>`;
 }
@@ -197,7 +198,7 @@ const pageFreigabe = () => html`<div class="in sect cols even" data-p="ruhig"><s
 function pageStart() {
   const hint = iOS && !installed() && !DEMO;
   return html`<div class="start"><div class="in">${dial({ segs: plain(false), len: 28, day: 25, phase: 'vor', mid: '' })}
-    <div class="stack" style="justify-items:center"><h1>${ui.f.code ? 'Code eingeben' : 'Verstehen, was heute zählt'}</h1>${ui.f.code ? '' : html`<p style="text-align:center">Lotse gibt dir Tipps, die zu ihrem Zyklus und zu ihr passen. Ihre Angaben macht sie selbst.</p>`}</div>
+    <div class="stack" style="justify-items:center"><h1>${ui.f.code ? 'Code eingeben' : 'Verstehen, was heute zählt'}</h1>${ui.f.code ? '' : html`<p style="text-align:center">SupportHer gibt dir Tipps, die zu ihrem Zyklus und zu ihr passen. Ihre Angaben macht sie selbst.</p>`}</div>
     <div class="stack">${hint ? html`<div class="panel"><p>Leg die App zuerst auf den Home-Bildschirm: Teilen antippen, dann „Zum Home-Bildschirm“. Nur dort kommen Benachrichtigungen an.</p></div>` : ''}
     ${ui.f.code ? html`<form class="stack" data-f="code"><label class="field"><span>Einladung oder Zugangscode</span><input id="c-code" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label><button class="btn">Weiter</button><button type="button" class="link" data-a="usecode" data-v="">Zurück</button></form>`
       : html`<form class="stack" data-f="create"><label class="field"><span>Dein Vorname</span><input id="c-name" autocomplete="given-name" maxlength="40" required></label><button class="btn">Loslegen</button><button type="button" class="link" data-a="usecode" data-v="1">Ich habe einen Code</button></form>`}</div></div></div>`;
@@ -214,17 +215,17 @@ const HIS = { heute: pageHeute, logbuch: pageLogbuch, wissen: pageWissen, mehr: 
 
 function draw() {
   let out, phase = '';
-  if (invite && ui.setup) out = html`<header class="top" data-p="vor"><div class="in"><span class="brand">${mark}Lotse</span></div></header>${pageSetup()}`;
+  if (invite && ui.setup) out = html`<header class="top" data-p="vor"><div class="in"><span class="brand">${mark}SupportHer</span></div></header>${pageSetup()}`;
   else if (H) {
     if (!HIS[ui.tab]) ui.tab = 'heute';
     if (!H.profiles.some(p => p.id === ui.sel)) ui.sel = H.profiles[0]?.id ?? null;
     if (ui.tab === 'heute') phase = H.profiles.find(p => p.id === ui.sel)?.phase || '';
-    out = html`<header class="top" data-p="${phase}"><div class="in"><span class="brand">${mark}Lotse</span>${ui.tab === 'heute' && H.profiles.length ? html`<div class="who">${H.profiles.map(p => html`<button data-a="sel" data-v="${p.id}" aria-pressed="${p.id === ui.sel}">${p.label}</button>`)}</div>` : ''}</div></header>
+    out = html`<header class="top" data-p="${phase}"><div class="in"><span class="brand">${mark}SupportHer</span>${ui.tab === 'heute' && H.profiles.length ? html`<div class="who">${H.profiles.map(p => html`<button data-a="sel" data-v="${p.id}" aria-pressed="${p.id === ui.sel}">${p.label}</button>`)}</div>` : ''}</div></header>
       <main data-p="${phase}">${HIS[ui.tab]()}</main>${tabs([['heute', 'Heute'], ['logbuch', 'Logbuch', H.log.some(x => !x.seen)], ['wissen', 'Wissen'], ['mehr', 'Mehr']])}`;
   } else if (G) {
     if (!HER[ui.tab]) ui.tab = 'heute';
     if (ui.tab === 'heute') phase = G.status.phase || '';
-    out = html`<header class="top" data-p="${phase}"><div class="in"><span class="brand">${mark}Lotse</span><span class="soft">Geteilt mit ${G.hostName}</span></div></header>
+    out = html`<header class="top" data-p="${phase}"><div class="in"><span class="brand">${mark}SupportHer</span><span class="soft">Geteilt mit ${G.hostName}</span></div></header>
       <main data-p="${phase}">${HER[ui.tab]()}</main>${tabs([['heute', 'Heute'], ['lob', 'Lob'], ['ich', 'Über mich'], ['freigabe', 'Freigabe']])}`;
   } else out = pageStart();
   app.innerHTML = demoBar() + String(out);
@@ -273,8 +274,8 @@ const A = {
   day: async () => { await flush(); const got = []; await demo.nextDay(1, m => got.push(m)); await load(); if (got.length) toast(got[0].title, got[0].body); else toast('Ein Tag später', 'Keine neue Phase.'); },
   reset: async () => { pending = {}; await demo.reset(); ui.role = 'er'; ui.setup = null; invite = null; shown = null; ui.sel = null; ui.tab = 'heute'; await load(); },
   sel: v => { ui.sel = v; draw(); },
-  tick: v => { const d = mem.get('lotse-done', {}), k = H.today + ui.sel, s = new Set(d[k] || []); s.has(v) ? s.delete(v) : s.add(v);
-    mem.set('lotse-done', { ...Object.fromEntries(Object.entries(d).filter(([x]) => x.startsWith(H.today))), [k]: [...s] }); draw(); $(`[data-a=tick][data-v="${v}"]`)?.focus(); },
+  tick: (v, b) => { const d = mem.get('lotse-done', {}), k = H.today + ui.sel, s = new Set(d[k] || []); s.has(v) ? s.delete(v) : s.add(v);
+    mem.set('lotse-done', { ...Object.fromEntries(Object.entries(d).filter(([x]) => x.startsWith(H.today))), [k]: [...s] }); b.setAttribute('aria-pressed', s.has(v)); b.closest('li').classList.toggle('done', s.has(v)); },
   usecode: v => { ui.f.code = v; draw(); },
   toggle: (v, b) => { const g = b.dataset.g, src = g === 'kinds' ? ui.praise.kinds : D()[g], next = src.includes(v) ? src.filter(x => x !== v) : [...src, v];
     if (g === 'kinds') ui.praise.kinds = next; else change({ [g]: next }); b.setAttribute('aria-pressed', next.includes(v)); },
@@ -354,4 +355,8 @@ async function boot(saved) {
 }
 self.claude?.hot?.snapshot?.(() => ({ ui: { ...ui, setup: null, f: { ...ui.f, showcode: false } } }));
 if (self.claude?.hot?.ready) self.claude.hot.ready(boot); else boot(self.claude?.hot?.data);
-if (!DEMO && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!DEMO && 'serviceWorker' in navigator) {
+  let had = !!navigator.serviceWorker.controller;        // neue Version sofort zeigen, aber keine Eingaben verwerfen
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !ui.setup && ui.tab === 'heute') location.reload(); had = true; });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+}

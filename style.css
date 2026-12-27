@@ -79,6 +79,13 @@ nav.tabs [aria-current]{color:var(--ink);font-weight:600}nav.tabs [aria-current]
 .next li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
 .next i,.swatch{width:14px;height:14px;border-radius:50%;background:var(--p);display:block}
 
+.tips .y b{color:var(--ink);font-weight:600;display:block}
+.how{border:0!important;margin-top:4px}.how summary{font:600 15.5px/1.3 Barlow,sans-serif;min-height:44px;color:var(--p);justify-content:flex-start}.how summary::after{margin-left:0}
+.how ol{counter-reset:n;display:grid;gap:9px;padding-bottom:6px}.tips .how li{counter-increment:n;display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding:0;border:0}
+.how li::before{content:counter(n);width:26px;height:26px;border-radius:50%;background:var(--g);color:var(--p);display:grid;place-items:center;font-weight:600;font-size:14px}
+.know{display:grid;gap:24px;background:var(--g);border-radius:12px;padding:24px}.know>div{display:grid;gap:8px;align-content:start}.know h2{font-size:21px;color:var(--p)}
+.dots{display:grid;gap:6px;margin-top:4px}.dots li{padding-left:18px;position:relative}.dots li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:9px;background:var(--p)}
+
 /* Logbuch */
 .log>li{padding:20px;border-radius:12px;background:var(--g);display:grid;gap:8px}
 .log .note{font-size:19px;line-height:1.4;font-weight:500}
@@ -127,6 +134,7 @@ dialog{border:0;border-radius:14px;background:var(--up);color:var(--ink);padding
 dialog form{display:grid;gap:14px}
 
 @media(min-width:860px){
+  .know{grid-template-columns:repeat(2,minmax(0,1fr));gap:44px;padding:28px 32px}
   .hero{padding-block:22px 44px}.hero .in{grid-template-columns:336px minmax(0,1fr);gap:56px;align-items:center}.hero .say{text-align:left;justify-items:start}
   .cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:56px}.cols.even{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

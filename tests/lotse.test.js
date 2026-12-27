@@ -52,7 +52,7 @@ test('Freundinnen: nichts zu Lust, Verhütung, Massage oder Bettruhe', () => {
   const all = Object.fromEntries(RATING_KEYS.map(k => [k, 10]));
   for (let i = 0; i < 30; i++) for (const ph of Object.keys(PHASES)) {
     const tips = pickTips(D({ ratings: all, help: Object.keys(HELP) }), ph, 'freundin', 'Mia', addDays(T, i));
-    assert.ok(!tips.some(t => ['lust', 'verhuetung', 'spannen', 'schlaf'].includes(t.id) || /Massage/i.test(t.t)));
+    assert.ok(!tips.some(t => ['lust', 'verhuetung', 'spannen', 'schlaf'].includes(t.id) || /massage|massieren|kuscheln/i.test(t.t + t.s.join())));
   }
 });
 test('Jede Phase liefert für jede Beziehung und Ausprägung brauchbare Tipps', () => {
@@ -60,7 +60,7 @@ test('Jede Phase liefert für jede Beziehung und Ausprägung brauchbare Tipps', 
     const d = D({ ratings: Object.fromEntries(RATING_KEYS.map(k => [k, v])), crave: v > 4 ? Object.keys(CRAVE) : [], nogo: v > 4 ? Object.keys(NOGO) : [] });
     const tips = pickTips(d, ph, rel, 'Lena', T);
     assert.ok(tips.length >= 2, `${ph} ${rel} ${v}: ${tips.length}`);
-    for (const t of tips) assert.ok(!/undefined|null|NaN/.test(t.t + t.y), t.id);
+    for (const t of tips) { assert.ok(!/undefined|null|NaN/.test(t.t + t.y + t.s.join()), t.id); assert.ok(t.s.length >= 2 && t.y.length > 90, `${t.id} ist zu dünn`); }
   }
   assert.equal(new Set(ALL_TIPS.map(t => t.id)).size, ALL_TIPS.length);
 });

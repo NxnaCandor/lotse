@@ -1,4 +1,6 @@
-# Lotse
+# SupportHer
+
+Technisch heißt das Projekt weiterhin `lotse` (Repo, Adresse, Datenbankschema, Edge Function).
 
 Web-App für Männer mit Tipps, die zum Zyklus ihrer Partnerin oder einer guten Freundin passen. Sie gibt ihre Daten selbst ein, er sieht Phase, Tipps und ihr Lob. Läuft auf iPhone und Android vom Home-Bildschirm, ohne App Store.
 

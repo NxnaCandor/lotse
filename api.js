@@ -223,7 +223,7 @@ async function pushHost(db, h, send, now) {
   return sent;
 }
 export function message(kind, profile, phase, discreet) {
-  if (discreet) return { title: 'Lotse', body: kind === 'phase' ? 'Es gibt einen neuen Kurs.' : 'Neuer Eintrag im Logbuch.' };
+  if (discreet) return { title: 'Neuigkeiten', body: kind === 'phase' ? 'Es gibt etwas Neues für dich.' : 'Neuer Eintrag im Logbuch.' };
   return kind === 'phase'
     ? { title: `${profile.label}: ${PHASES[phase].name}`, body: headline(profile.data, phase, profile.relation) }
     : { title: `${profile.label} hat dich gelobt`, body: 'Schau ins Logbuch.' };
